@@ -1,4 +1,6 @@
 #!/bin/bash
+kind delete cluster --name kind-cilium-mesh-1 
+kind delete cluster --name kind-cilium-mesh-2
 
 set -euo pipefail
 
@@ -24,11 +26,15 @@ info "Creating the clusters..."
 kind create cluster --name "${CLUSTER_1_NAME}" --config "${CLUSTER_1_NAME}/kind.yaml"
 kind create cluster --name "${CLUSTER_2_NAME}" --config "${CLUSTER_2_NAME}/kind.yaml"
 
+
+
 info "Installing Cilium...."
 kubectl config use "${CLUSTER_1_CONTEXT}"
 cilium install --set cluster.name="${CLUSTER_1_NAME}" --set cluster.id="${CLUSTER_1_NAME/${CLUSTER_NAME_PREFIX}/}" --set ipam.mode=kubernetes  --version "${CILIUM_VERSION}"
+
 kubectl config use "${CLUSTER_2_CONTEXT}"
-cilium install --set cluster.name="${CLUSTER_2_NAME}" --set cluster.id="${CLUSTER_2_NAME/${CLUSTER_NAME_PREFIX}/}" --set ipam.mode=kubernetes  --version "${CILIUM_VERSION}" --inherit-ca "${CLUSTER_1_CONTEXT}"
+cilium install --set cluster.name="${CLUSTER_2_NAME}" --set cluster.id="${CLUSTER_2_NAME/${CLUSTER_NAME_PREFIX}/}" --set ipam.mode=kubernetes  --version "${CILIUM_VERSION}" 
+
 
 info "Creating the cluster mesh..."
 cilium clustermesh enable --context "${CLUSTER_1_CONTEXT}" --service-type NodePort
@@ -41,8 +47,8 @@ cilium clustermesh status --context "${CLUSTER_2_CONTEXT}" --wait
 
 info "Deploying the test application..."
 kubectl config use "${CLUSTER_1_CONTEXT}"
-kubectl apply -f "${ROOT}/common/rebel-base.yaml" -f "https://raw.githubusercontent.com/cilium/cilium/${CILIUM_VERSION}/examples/kubernetes/clustermesh/global-service-example/cluster1.yaml"
+kubectl apply -f "${ROOT}/common/rebel-base.yaml" -f "https://raw.githubusercontent.com/cilium/cilium/${CILIUM_VERSION}/examples/kubernetes/clustermesh/cluster1.yaml"
 kubectl config use "${CLUSTER_2_CONTEXT}"
-kubectl apply -f "${ROOT}/common/rebel-base.yaml" -f "https://raw.githubusercontent.com/cilium/cilium/${CILIUM_VERSION}/examples/kubernetes/clustermesh/global-service-example/cluster2.yaml"
+kubectl apply -f "${ROOT}/common/rebel-base.yaml" -f "https://raw.githubusercontent.com/cilium/cilium/${CILIUM_VERSION}/examples/kubernetes/clustermesh/cluster2.yaml"
 
 popd > /dev/null
