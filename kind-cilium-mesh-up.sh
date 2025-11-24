@@ -5,7 +5,7 @@ set -euo pipefail
 KUBE_SYSTEM_NAMESPACE="kube-system"
 
 CILIUM_NAMESPACE="${KUBE_SYSTEM_NAMESPACE}"
-CILIUM_VERSION="v1.11.0-rc3"
+CILIUM_VERSION="v1.18.4"
 CLUSTER_NAME_PREFIX="kind-cilium-mesh-"
 CLUSTER_1_NAME="${CLUSTER_NAME_PREFIX}1"
 CLUSTER_1_CONTEXT="kind-${CLUSTER_1_NAME}"
@@ -26,9 +26,9 @@ kind create cluster --name "${CLUSTER_2_NAME}" --config "${CLUSTER_2_NAME}/kind.
 
 info "Installing Cilium...."
 kubectl config use "${CLUSTER_1_CONTEXT}"
-cilium install --cluster-name "${CLUSTER_1_NAME}" --cluster-id "${CLUSTER_1_NAME/${CLUSTER_NAME_PREFIX}/}" --ipam kubernetes --version "${CILIUM_VERSION}"
+cilium install --set cluster.name="${CLUSTER_1_NAME}" --set cluster.id="${CLUSTER_1_NAME/${CLUSTER_NAME_PREFIX}/}" --set ipam.mode=kubernetes  --version "${CILIUM_VERSION}"
 kubectl config use "${CLUSTER_2_CONTEXT}"
-cilium install --cluster-name "${CLUSTER_2_NAME}" --cluster-id "${CLUSTER_2_NAME/${CLUSTER_NAME_PREFIX}/}" --ipam kubernetes --version "${CILIUM_VERSION}" --inherit-ca "${CLUSTER_1_CONTEXT}"
+cilium install --set cluster.name="${CLUSTER_2_NAME}" --set cluster.id="${CLUSTER_2_NAME/${CLUSTER_NAME_PREFIX}/}" --set ipam.mode=kubernetes  --version "${CILIUM_VERSION}" --inherit-ca "${CLUSTER_1_CONTEXT}"
 
 info "Creating the cluster mesh..."
 cilium clustermesh enable --context "${CLUSTER_1_CONTEXT}" --service-type NodePort
