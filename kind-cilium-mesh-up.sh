@@ -13,8 +13,10 @@ CLUSTER_1_NAME="${CLUSTER_NAME_PREFIX}1"
 CLUSTER_1_CONTEXT="kind-${CLUSTER_1_NAME}"
 CLUSTER_2_NAME="${CLUSTER_NAME_PREFIX}2"
 CLUSTER_2_CONTEXT="kind-${CLUSTER_2_NAME}"
-
+NS=kube-system
 ROOT="$(git rev-parse --show-toplevel)"
+
+read GUSER PASS <<< $(echo cgr.dev | docker-credential-cgr get | jq -r '"\(.Username) \(.Secret)"')
 
 function info() {
     echo "=> ${1}"
@@ -30,10 +32,20 @@ kind create cluster --name "${CLUSTER_2_NAME}" --config "${CLUSTER_2_NAME}/kind.
 
 info "Installing Cilium...."
 kubectl config use "${CLUSTER_1_CONTEXT}"
-cilium install --set cluster.name="${CLUSTER_1_NAME}" --set cluster.id="${CLUSTER_1_NAME/${CLUSTER_NAME_PREFIX}/}" --set ipam.mode=kubernetes  --version "${CILIUM_VERSION}"
+
+kubectl -n $NS create secret docker-registry cgrcred --docker-server=cgr.dev --docker-username=$GUSER --docker-password=$PASS
+cilium install --set cluster.name="${CLUSTER_1_NAME}" --set cluster.id="${CLUSTER_1_NAME/${CLUSTER_NAME_PREFIX}/}" --set ipam.mode=kubernetes  --version "${CILIUM_VERSION}" \
+  --set clustermesh.apiserver.image.repository=cgr.dev/chainguard-private/cilium-clustermesh-apiserver \
+  --set clustermesh.apiserver.image.useDigest="false" \
+  --set imagePullSecrets[0].name=cgrcred
+
 
 kubectl config use "${CLUSTER_2_CONTEXT}"
-cilium install --set cluster.name="${CLUSTER_2_NAME}" --set cluster.id="${CLUSTER_2_NAME/${CLUSTER_NAME_PREFIX}/}" --set ipam.mode=kubernetes  --version "${CILIUM_VERSION}" 
+kubectl -n $NS create secret docker-registry cgrcred --docker-server=cgr.dev --docker-username=$GUSER --docker-password=$PASS
+cilium install --set cluster.name="${CLUSTER_2_NAME}" --set cluster.id="${CLUSTER_2_NAME/${CLUSTER_NAME_PREFIX}/}" --set ipam.mode=kubernetes  --version "${CILIUM_VERSION}" \
+  --set clustermesh.apiserver.image.repository=cgr.dev/chainguard-private/cilium-clustermesh-apiserver \
+  --set clustermesh.apiserver.image.digest="" \
+  --set imagePullSecrets[0].name=cgrcred
 
 
 info "Creating the cluster mesh..."
